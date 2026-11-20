@@ -262,6 +262,9 @@ export const RELATIONSHIPS = [
   '営業代行',
   '代理店',
   '再提案',
+  'DM',
+  'フォーム送信',
+  'Webサイト',
 ]
 
 export const LOSS_REASONS = [
