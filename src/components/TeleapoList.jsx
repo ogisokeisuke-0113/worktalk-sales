@@ -786,8 +786,10 @@ function DetailPanel({ item, onClose, onUpdate, onEdit, onPromote, onDelete, cur
 }
 
 /* ───────────────────── 検索画面 ───────────────────── */
-function SearchPage({ filters, setFilters, searchText, setSearchText, onSearch, stats, salesReps, callerOptions = [], callResultOptions = CALL_RESULT_FILTER_OPTIONS, allListSources = [], allPrefectures = [], onAddNew, onCsvImport, bookmarkOwners = [], myBookmarkLists = [], onRenameBookmarkList, myBookmarkCount = 0 }) {
+function SearchPage({ filters, setFilters, searchText, setSearchText, onSearch, stats, salesReps, callerOptions = [], callResultOptions = CALL_RESULT_FILTER_OPTIONS, allListSources = [], allPrefectures = [], onAddNew, onCsvImport, bookmarkOwners = [], myBookmarkLists = [], onRenameBookmarkList, myBookmarkCount = 0, filterPresets = [], onSaveFilterPreset, onDeleteFilterPreset }) {
   const setFilter = (key, value) => setFilters(prev => ({ ...prev, [key]: value }))
+  const [presetNameInput, setPresetNameInput] = useState('')
+  const [showPresetSave, setShowPresetSave] = useState(false)
 
   const activeCount = [
     filters.status.length > 0,
@@ -854,6 +856,26 @@ function SearchPage({ filters, setFilters, searchText, setSearchText, onSearch, 
           className="w-full border border-slate-300 rounded-lg px-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#6e9bbf] focus:border-transparent placeholder:text-slate-400"
         />
       </div>
+
+      {/* 保存済み絞り込み条件 */}
+      {(filterPresets.length > 0 || onSaveFilterPreset) && (
+        <div className="bg-white rounded-xl shadow-sm border border-slate-200 px-5 py-3 mb-3 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-slate-500 shrink-0">保存済み条件:</span>
+          {filterPresets.map(preset => (
+            <span key={preset.id} className="inline-flex items-center gap-1 px-3 py-1 bg-sky-50 border border-sky-200 text-sky-700 text-xs rounded-full">
+              <button onClick={() => { setFilters(preset.filters); setSearchText(preset.searchText || '') }}
+                className="hover:text-sky-900 font-medium">
+                {preset.name}
+              </button>
+              {onDeleteFilterPreset && (
+                <button onClick={() => onDeleteFilterPreset(preset.id)}
+                  className="ml-0.5 text-sky-400 hover:text-red-500 leading-none">×</button>
+              )}
+            </span>
+          ))}
+          {filterPresets.length === 0 && <span className="text-xs text-slate-400">まだ保存された条件はありません</span>}
+        </div>
+      )}
 
       {/* カテゴリーカード群 */}
       <div className="grid grid-cols-2 gap-3 mb-4">
@@ -1079,12 +1101,55 @@ function SearchPage({ filters, setFilters, searchText, setSearchText, onSearch, 
       </div>
 
       {/* アクション */}
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 px-5 py-3 flex items-center justify-between">
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200 px-5 py-3 flex items-center justify-between gap-3">
         <div className="text-sm text-slate-500">
           {activeCount > 0 ? <span>{activeCount}件の条件を設定中</span> : <span>条件なし（全件表示）</span>}
         </div>
-        <div className="flex gap-3">
-          {activeCount > 0 && (
+        <div className="flex items-center gap-2">
+          {activeCount > 0 && onSaveFilterPreset && (
+            showPresetSave ? (
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={presetNameInput}
+                  onChange={e => setPresetNameInput(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' && presetNameInput.trim()) {
+                      onSaveFilterPreset(presetNameInput.trim(), filters, searchText)
+                      setPresetNameInput('')
+                      setShowPresetSave(false)
+                    }
+                    if (e.key === 'Escape') { setShowPresetSave(false); setPresetNameInput('') }
+                  }}
+                  placeholder="条件名を入力..."
+                  autoFocus
+                  className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#6e9bbf] w-40"
+                />
+                <button
+                  onClick={() => {
+                    if (presetNameInput.trim()) {
+                      onSaveFilterPreset(presetNameInput.trim(), filters, searchText)
+                      setPresetNameInput('')
+                      setShowPresetSave(false)
+                    }
+                  }}
+                  disabled={!presetNameInput.trim()}
+                  className="px-3 py-1.5 text-sm font-medium text-white bg-[#2d6a9e] rounded-lg hover:bg-[#1a5285] disabled:opacity-40 transition-colors">
+                  保存
+                </button>
+                <button onClick={() => { setShowPresetSave(false); setPresetNameInput('') }}
+                  className="px-3 py-1.5 text-sm text-slate-500 hover:text-slate-700">
+                  キャンセル
+                </button>
+              </div>
+            ) : (
+              <button onClick={() => setShowPresetSave(true)}
+                className="px-4 py-2 text-sm text-[#2d6a9e] bg-white border border-[#2d6a9e] rounded-lg hover:bg-sky-50 transition-colors">
+                条件を保存
+              </button>
+            )
+          )}
+          {activeCount > 0 && !showPresetSave && (
             <button onClick={handleClear}
               className="px-4 py-2 text-sm text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200 transition-colors">
               条件クリア
@@ -2062,7 +2127,7 @@ function DownloadLeads({ leads = [], teleapoItems = [], proposedNames = new Set(
 }
 
 /* ───────────────────── メインコンポーネント ───────────────────── */
-export default function TeleapoList({ items, setItems, onPromote, proposals = [], currentUser, users = [], downloadLeads = [], settings = {}, initialFilter, onFilterConsumed,
+export default function TeleapoList({ items, setItems, onPromote, proposals = [], currentUser, users = [], downloadLeads = [], settings = {}, setSettings, initialFilter, onFilterConsumed,
   bookmarks = [], onToggleBookmark, onSaveBookmarkNote, onRenameBookmarkList }) {
   // 自分がブックマークしている企業のid
   const myBookmarkIds = useMemo(
@@ -2168,6 +2233,19 @@ export default function TeleapoList({ items, setItems, onPromote, proposals = []
     keepBy: [],
     bookmarkedBy: [],   // ブックマークした人で絞る（'__me__' は自分）
   })
+
+  const filterPresets = settings.teleapoFilterPresets || []
+
+  const handleSaveFilterPreset = (name, currentFilters, currentSearchText) => {
+    if (!setSettings) return
+    const preset = { id: crypto.randomUUID(), name, filters: currentFilters, searchText: currentSearchText || '' }
+    setSettings(prev => ({ ...prev, teleapoFilterPresets: [...(prev.teleapoFilterPresets || []), preset] }))
+  }
+
+  const handleDeleteFilterPreset = (id) => {
+    if (!setSettings) return
+    setSettings(prev => ({ ...prev, teleapoFilterPresets: (prev.teleapoFilterPresets || []).filter(p => p.id !== id) }))
+  }
 
   // ダッシュボードからのフィルタ適用
   useEffect(() => {
@@ -2533,6 +2611,9 @@ export default function TeleapoList({ items, setItems, onPromote, proposals = []
           allPrefectures={allPrefectures}
           onAddNew={() => { setEditItem(null); setShowModal(true) }}
           onCsvImport={() => setShowCsvImport(true)}
+          filterPresets={filterPresets}
+          onSaveFilterPreset={setSettings ? handleSaveFilterPreset : undefined}
+          onDeleteFilterPreset={setSettings ? handleDeleteFilterPreset : undefined}
         />
       )}
 

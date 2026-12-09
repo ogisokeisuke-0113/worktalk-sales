@@ -822,6 +822,7 @@ export default function App() {
               users={users}
               downloadLeads={downloadLeads}
               settings={settings}
+              setSettings={setSettings}
               initialFilter={teleapoFilter}
               onFilterConsumed={() => setTeleapoFilter(null)}
             />
